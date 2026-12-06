@@ -32,6 +32,11 @@
   .kaart li{margin:3px 0}
   .leeg-tekst{color:var(--muted);font-style:italic;margin:0}
   details.kaart summary{cursor:pointer;font-weight:600;color:var(--navy);min-height:28px}
+  .kaart.eerder{background:#fff;border:1.5px dashed #b8bcc6}
+  .kaart.eerder .toel{font-size:.88rem;color:var(--muted);margin:0 0 6px}
+  .kaart.eerder li.vraag-item{list-style:none;margin-left:-20px}
+  .vr{display:inline-flex;justify-content:center;align-items:center;width:20px;height:20px;border-radius:50%;background:#3f4450;color:#fff;font-size:.8rem;font-weight:800;margin-right:6px}
+  .kaart.eerder .opm{color:var(--muted);font-style:italic;font-size:.88rem}
   details.kaart p{white-space:pre-wrap;font-size:.92rem;margin:8px 0 0}
   form{margin-top:22px;border-top:2px solid var(--navy);padding-top:14px}
   .vraag{margin:0 0 22px;border:0;padding:0}
@@ -229,6 +234,16 @@ function verzamel(form, set) {
   return a;
 }
 
+// Punten uit een eerdere bron (zoals de opdracht van de expertgroep NMA van oktober 2023): apart kaartje,
+// met de uitleg dat de plek een voorstel is. Vragen aan de groep krijgen een vraagteken.
+function eerderHtml(e) {
+  if (!e || !(e.punten || []).length) return "";
+  const li = e.punten.map(p => p.vraag
+    ? `<li class="vraag-item"><span class="vr">?</span><b>Vraag:</b> ${esc(p.tekst)}</li>`
+    : `<li>${esc(p.tekst)}${p.opmerking ? ` <span class="opm">(${esc(p.opmerking)})</span>` : ""}</li>`).join("");
+  return `<div class="kaart eerder"><h2>${esc(e.label)} · plek nog checken</h2><p class="toel">${esc(e.uitleg)}</p><ul>${li}</ul></div>`;
+}
+
 function toonFout(titel, tekst) {
   app.innerHTML = `<div class="centraal"><h1>${esc(titel)}</h1><p>${esc(tekst)}</p></div>`;
 }
@@ -243,6 +258,7 @@ async function start() {
   if (d.fout) return toonFout("QR-code niet herkend", "Scan de QR-code op het Ganzenbord opnieuw.");
 
   const b = d.bouwsteen, set = vraagset(b);
+  const heeftEerder = !!(b.eerder_genoemd && (b.eerder_genoemd.punten || []).length);
   document.title = `${b.naam} · ${d.reis}`;
   const disciplines = disciplineLijst(d.professionals);
   app.innerHTML = `
@@ -254,6 +270,7 @@ async function start() {
     ${b.status_toelichting ? `<div class="kaart"><h2><span class="bol ${b.status}" style="background:var(--st-${b.status});width:11px;height:11px"></span> Waarom deze kleur</h2><p style="margin:0">${esc(b.status_toelichting)}</p></div>` : ""}
     <div class="kaart"><h2>Dit is er al (nulmeting)</h2>${lijst(b.wat_is_er_al, "Hier is nog niets over bekend. Weet jij meer? Vul het hieronder in.")}</div>
     ${(b.toevoegingen || []).length ? `<div class="kaart"><h2>Erbij gekomen of in ontwikkeling</h2>${lijst(b.toevoegingen.map(t => t.tekst), "")}</div>` : ""}
+    ${eerderHtml(b.eerder_genoemd)}
     <div class="kaart"><h2>Aandachtspunten / gaps</h2>${lijst(b.aandachtspunten, "Geen aandachtspunten bekend.")}</div>
     ${b.volledige_tekst ? `<details class="kaart"><summary>Volledige beschrijving zoals ingevuld</summary><p>${esc(b.volledige_tekst)}</p></details>` : ""}
     <form id="f" novalidate>
@@ -262,6 +279,7 @@ async function start() {
         <li>Iedereen vult zelf in. Jullie hoeven het niet met elkaar eens te zijn.</li>
         <li>Wat jullie al doen, mag je ook invullen.</li>
         <li>Twijfel je of het bij deze tegel hoort? Vul het toch hier in. Wij zetten het op de goede plek.</li>
+        ${heeftEerder ? `<li><b>${esc(b.eerder_genoemd.verplaats_hint)}</b></li>` : ""}
         <li>Geen enkele vraag is verplicht.</li></ul></div>
       ${vragenHtml(set, d)}
       <div class="vraag"><label class="titel" for="discipline">Jouw discipline <span style="font-weight:400;color:var(--muted)">(niet verplicht)</span></label>
